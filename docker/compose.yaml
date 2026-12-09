@@ -1,7 +1,7 @@
 # Imperium Clan Market avec sa base.
 #   cp docker/.env.example docker/.env  (puis remplissez-le)
 #   docker compose -f docker/compose.yaml --env-file docker/.env up -d
-#   Premier administrateur : docker compose -f docker/compose.yaml exec market php bin/console app:user:create vous@example.fr --admin
+#   Premier administrateur : docker compose -f docker/compose.yaml exec market cat /data/premier-administrateur.txt
 #   Clé à approuver côté instances : docker compose -f docker/compose.yaml exec market php bin/console market:public-key
 
 services:
@@ -14,12 +14,13 @@ services:
     ports:
       - "${MARKET_PORT:-8040}:80"
     environment:
-      APP_SECRET: ${APP_SECRET:?APP_SECRET à renseigner (openssl rand -hex 32)}
+      # APP_SECRET et MARKET_SIGNING_KEY sont générés au premier lancement dans le volume (/data/.env.prod.local).
+      # Pour fournir les vôtres, ajoutez-les ici (une valeur fournie est prioritaire).
+      # Premier administrateur, créé si aucun compte n'existe (mot de passe dans /data/premier-administrateur.txt)
+      MARKET_ADMIN_EMAIL: ${MARKET_ADMIN_EMAIL:-admin@example.com}
       DATABASE_URL: postgresql://market:${POSTGRES_PASSWORD}@database:5432/market?serverVersion=16&charset=utf8
       DEFAULT_URI: ${MARKET_URL:-http://localhost:8040}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-      MARKET_SIGNING_KEY: ${MARKET_SIGNING_KEY:?MARKET_SIGNING_KEY à renseigner (bin/console market:keygen)}
-      MARKET_SIGNING_KEY_ID: ${MARKET_SIGNING_KEY_ID:-market}
     volumes:
       - market_data:/data
     depends_on:

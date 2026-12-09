@@ -28,26 +28,18 @@ Client : [`iemperor/imperium-clan-central`](https://hub.docker.com/r/iemperor/im
 
 ## Démarrage rapide (Docker Compose)
 
-### 1. Générer la clé de signature
+Aucun secret à préparer : au **premier lancement**, l'image génère `APP_SECRET` et la **clé de signature**
+Ed25519 (`MARKET_SIGNING_KEY`), puis crée le **premier administrateur**. Seul le mot de passe de la base est à choisir.
 
-```bash
-docker run --rm iemperor/imperium-clan-market php bin/console market:keygen
-```
-
-Gardez la ligne `MARKET_SIGNING_KEY=…` **secrète et sauvegardée** : la changer oblige toutes les instances à
-approuver une nouvelle clé publique.
-
-### 2. Fichier `.env`
+### 1. Fichier `.env`
 
 ```dotenv
-APP_SECRET=          # openssl rand -hex 32
 POSTGRES_PASSWORD=   # openssl rand -hex 16
-MARKET_SIGNING_KEY=  # sortie de market:keygen
-MARKET_SIGNING_KEY_ID=market
 MARKET_URL=https://market.exemple.fr
+MARKET_ADMIN_EMAIL=vous@exemple.fr
 ```
 
-### 3. `compose.yaml`
+### 2. `compose.yaml`
 
 ```yaml
 services:
@@ -56,12 +48,10 @@ services:
     restart: unless-stopped
     ports: ["8040:80"]
     environment:
-      APP_SECRET: ${APP_SECRET:?}
       DATABASE_URL: postgresql://market:${POSTGRES_PASSWORD}@database:5432/market?serverVersion=16&charset=utf8
       DEFAULT_URI: ${MARKET_URL}
       TRUSTED_PROXIES: private_ranges
-      MARKET_SIGNING_KEY: ${MARKET_SIGNING_KEY:?}
-      MARKET_SIGNING_KEY_ID: ${MARKET_SIGNING_KEY_ID:-market}
+      MARKET_ADMIN_EMAIL: ${MARKET_ADMIN_EMAIL:-admin@example.com}
     volumes:
       - market_data:/data
     depends_on:
@@ -90,16 +80,22 @@ volumes:
 
 ```bash
 docker compose up -d
-docker compose logs market     # migrations, « Publié : imperium.logs 1.2.0 », clé publique
+docker compose logs market     # secrets générés, « Publié : imperium.logs 1.2.0 », clé publique
 ```
 
-### 4. Premier administrateur
+### 3. Premier administrateur
+
+Créé au premier lancement avec l'adresse `MARKET_ADMIN_EMAIL` et un mot de passe aléatoire, **jamais affiché dans
+les logs** :
 
 ```bash
-docker compose exec market php bin/console app:user:create vous@exemple.fr --admin
+docker compose exec market cat /data/premier-administrateur.txt
 ```
 
-### 5. Approuver le market sur les instances
+Connectez-vous, changez le mot de passe (**Espace éditeur**), puis supprimez le fichier :
+`docker compose exec market rm /data/premier-administrateur.txt`. Il n'est créé que si aucun compte n'existe.
+
+### 4. Approuver le market sur les instances
 
 ```bash
 docker compose exec market php bin/console market:public-key
@@ -118,19 +114,29 @@ La clé publique est aussi servie par `GET /api/v1/keys` ; vérifiez-la par un a
 > **HTTPS obligatoire.** Le conteneur parle HTTP sur le port 80 et l'API redirige vers HTTPS en production : placez
 > un reverse proxy TLS devant (Traefik, Caddy, Nginx…) et gardez `TRUSTED_PROXIES` pour qu'il soit reconnu.
 
+## Secrets générés
+
+Les secrets générés sont écrits dans `/data/.env.prod.local` (lisible par le seul utilisateur du conteneur) et
+réutilisés à chaque démarrage, y compris par `docker compose exec … php bin/console`. **Sauvegardez le volume
+`/data`** : perdre la clé de signature oblige toutes les instances à approuver une nouvelle clé publique.
+
+Pour fournir vos propres valeurs (coffre de secrets, migration), ajoutez-les à `environment` : une variable non vide
+est toujours prioritaire. Générer une clé : `docker run --rm iemperor/imperium-clan-market php bin/console market:keygen`.
+
 ## Variables d'environnement
 
 | Variable | Obligatoire | Rôle |
 |---|---|---|
-| `APP_SECRET` | oui | Secret Symfony (`openssl rand -hex 32`) |
 | `DATABASE_URL` | oui | PostgreSQL 16 |
-| `MARKET_SIGNING_KEY` | oui | Clé secrète Ed25519 (`market:keygen`) |
-| `MARKET_SIGNING_KEY_ID` | oui | Identifiant de la clé, repris dans `ICC_PLUGIN_TRUSTED_KEYS` |
 | `DEFAULT_URI` | conseillé | Adresse publique du market |
 | `TRUSTED_PROXIES` | derrière un proxy | Ex. `private_ranges` |
+| `MARKET_ADMIN_EMAIL` | non | Adresse du premier administrateur (défaut `admin@example.com`) |
+| `APP_SECRET` | non | Secret Symfony (généré sinon) |
+| `MARKET_SIGNING_KEY` | non | Clé secrète Ed25519 (générée sinon) |
+| `MARKET_SIGNING_KEY_ID` | non | Identifiant de la clé, repris dans `ICC_PLUGIN_TRUSTED_KEYS` (défaut `market`) |
 | `MARKET_OSV_URL` | non | Base de vulnérabilités (défaut `https://api.osv.dev`) |
 
-Le volume `/data` contient les archives publiées : sauvegardez-le avec la base.
+Le volume `/data` contient aussi les archives publiées : sauvegardez-le avec la base.
 
 ## Commandes utiles
 
@@ -145,4 +151,5 @@ docker compose exec market php bin/console market:translations:review           
 
 | Tag | Contenu |
 |---|---|
-| `0.1.0`, `latest` | Première version : Journaux 1.2.0 et Traduction 1.1.1 livrés |
+| `0.1.1`, `latest` | Secrets et premier administrateur créés au premier lancement |
+| `0.1.0` | Première version : Journaux 1.2.0 et Traduction 1.1.1 livrés |

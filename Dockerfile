@@ -25,6 +25,7 @@ ENV APP_VERSION=${APP_VERSION} \
     COMPOSER_ALLOW_SUPERUSER=1 \
     # Volume persistant : archives publiées (hors de public/) et état de Caddy.
     MARKET_STORAGE_DIR=/data/packages \
+    MARKET_SIGNING_KEY_ID=market \
     XDG_DATA_HOME=/data/caddy \
     XDG_CONFIG_HOME=/data/caddy-config
 
@@ -49,6 +50,7 @@ COPY seed/ ./seed/
 COPY --from=frontend /build/dist/frontend/browser/ ./public/
 RUN composer dump-autoload --no-dev --classmap-authoritative \
     && mkdir -p /data var \
+    && ln -s /data/.env.prod.local .env.prod.local \
     && chown -R www-data:www-data /data var \
     && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp
 

@@ -78,16 +78,22 @@ Image `iemperor/imperium-clan-market` (FrankenPHP : interface + API). Elle livre
 **Journaux** (`imperium.logs` 1.2.0) et **Traduction** (`imperium.i18n` 1.1.1), rangés dans `seed/plugins/` :
 au démarrage, `market:seed` les publie s'ils ne le sont pas encore, signés avec la clé de CE market.
 
+Premier lancement : `APP_SECRET` et `MARKET_SIGNING_KEY` sont générés dans `/data/.env.prod.local` (lu par Symfony
+via le lien `/app/.env.prod.local` ; une variable d'environnement non vide reste prioritaire), puis
+`app:admin:bootstrap` crée l'administrateur `MARKET_ADMIN_EMAIL` si aucun compte n'existe, mot de passe aléatoire
+dans `/data/premier-administrateur.txt` (mode 600, jamais journalisé).
+
 ```bash
-cp docker/.env.example docker/.env                                        # puis remplissez-le
-docker run --rm iemperor/imperium-clan-market php bin/console market:keygen  # MARKET_SIGNING_KEY (à sauvegarder)
+cp docker/.env.example docker/.env                                        # mot de passe PostgreSQL, adresse
 docker compose -f docker/compose.yaml --env-file docker/.env up -d
-docker compose -f docker/compose.yaml exec market php bin/console app:user:create vous@example.fr --admin
+docker compose -f docker/compose.yaml exec market cat /data/premier-administrateur.txt
 docker compose -f docker/compose.yaml exec market php bin/console market:public-key   # → ICC_PLUGIN_TRUSTED_KEYS
 ```
 
-Le volume `/data` garde les archives publiées. HTTP seulement dans le conteneur : placez un reverse proxy TLS
-devant et renseignez `TRUSTED_PROXIES` (l'API redirige vers HTTPS en production).
+Le volume `/data` garde les secrets générés et les archives publiées : à sauvegarder. HTTP seulement dans le
+conteneur : placez un reverse proxy TLS devant et renseignez `TRUSTED_PROXIES` (l'API redirige vers HTTPS en production).
+
+Présentation Docker Hub : `DOCKERHUB.md`.
 
 ## Vérifications
 
