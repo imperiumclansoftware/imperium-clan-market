@@ -1,0 +1,7 @@
+framework:
+    rate_limiter:
+        # Soumissions par utilisateur (interface et clés API confondues).
+        market_submission:
+            policy: sliding_window
+            limit: 30
+            interval: '1 hour'

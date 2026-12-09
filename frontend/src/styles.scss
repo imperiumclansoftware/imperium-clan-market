@@ -1,0 +1,4 @@
+/* Styles globaux. Jetons et thèmes : ic-angular-uikit (thème par défaut : imperium-dark). */
+html, body { margin: 0; }
+body { background: var(--ui-color-bg); color: var(--ui-color-text); }
+a { color: var(--ui-color-primary-text, var(--ui-color-primary)); }

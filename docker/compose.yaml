@@ -1,0 +1,46 @@
+# Imperium Clan Market avec sa base.
+#   cp docker/.env.example docker/.env  (puis remplissez-le)
+#   docker compose -f docker/compose.yaml --env-file docker/.env up -d
+#   Premier administrateur : docker compose -f docker/compose.yaml exec market php bin/console app:user:create vous@example.fr --admin
+#   Clé à approuver côté instances : docker compose -f docker/compose.yaml exec market php bin/console market:public-key
+
+services:
+  market:
+    image: ${MARKET_IMAGE:-iemperor/imperium-clan-market}:${MARKET_VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${MARKET_PORT:-8040}:80"
+    environment:
+      APP_SECRET: ${APP_SECRET:?APP_SECRET à renseigner (openssl rand -hex 32)}
+      DATABASE_URL: postgresql://market:${POSTGRES_PASSWORD}@database:5432/market?serverVersion=16&charset=utf8
+      DEFAULT_URI: ${MARKET_URL:-http://localhost:8040}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      MARKET_SIGNING_KEY: ${MARKET_SIGNING_KEY:?MARKET_SIGNING_KEY à renseigner (bin/console market:keygen)}
+      MARKET_SIGNING_KEY_ID: ${MARKET_SIGNING_KEY_ID:-market}
+    volumes:
+      - market_data:/data
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: market
+      POSTGRES_USER: market
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD à renseigner}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-d", "market", "-U", "market"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - database_data:/var/lib/postgresql/data
+
+volumes:
+  market_data:
+  database_data:

@@ -1,0 +1,44 @@
+{
+  "name": "imperium-clan-market",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "lint": "ng lint",
+    "preview": "ng build --configuration preview && node ../tools/preview/serve.mjs dist/preview/browser 4310 http://127.0.0.1:8040"
+  },
+  "private": true,
+  "packageManager": "npm@11.19.0",
+  "dependencies": {
+    "@angular/common": "~22.2.7",
+    "@angular/compiler": "~22.2.7",
+    "@angular/core": "~22.2.7",
+    "@angular/forms": "~22.2.7",
+    "@angular/platform-browser": "~22.2.7",
+    "@angular/router": "~22.2.7",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "ic-angular-uikit": "0.3.0",
+    "lucide": "^1.80.0",
+    "@fontsource-variable/cinzel": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/unifrakturcook": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "~22.2.8",
+    "@angular/cli": "~22.2.8",
+    "@angular/compiler-cli": "~22.2.7",
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "22.6.0",
+    "eslint": "^10.12.0",
+    "jsdom": "^30.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "8.71.0",
+    "vitest": "^5.0.0"
+  }
+}
