@@ -43,6 +43,8 @@ security:
     access_control:
         - { path: ^/api/login$, roles: PUBLIC_ACCESS }
         - { path: ^/api/health$, roles: PUBLIC_ACCESS }
+        # Installation : refusée par FirstAdmin dès qu'un compte existe ; protégée par le code des journaux.
+        - { path: ^/api/setup$, roles: PUBLIC_ACCESS }
         # Publication par clé API (firewall publisher_api).
         - { path: ^/api/v1/publisher/, roles: IS_AUTHENTICATED_FULLY }
         # Catalogue public (contrat v1) : lecture seule ; contributions des instances par jeton d'instance.

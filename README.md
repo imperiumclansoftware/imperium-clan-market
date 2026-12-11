@@ -78,17 +78,21 @@ Image `iemperor/imperium-clan-market` (FrankenPHP : interface + API). Elle livre
 **Journaux** (`imperium.logs` 1.2.0) et **Traduction** (`imperium.i18n` 1.1.1), rangés dans `seed/plugins/` :
 au démarrage, `market:seed` les publie s'ils ne le sont pas encore, signés avec la clé de CE market.
 
-Premier lancement : `APP_SECRET` et `MARKET_SIGNING_KEY` sont générés dans `/data/.env.prod.local` (lu par Symfony
-via le lien `/app/.env.prod.local` ; une variable d'environnement non vide reste prioritaire), puis
-`app:admin:bootstrap` crée l'administrateur `MARKET_ADMIN_EMAIL` si aucun compte n'existe, mot de passe aléatoire
-dans `/data/premier-administrateur.txt` (mode 600, jamais journalisé).
+Premier lancement, sans aucun secret à fournir : le conteneur PostgreSQL génère son mot de passe dans un volume
+partagé (lu en lecture seule par le market, qui en déduit `DATABASE_URL`) et le réapplique à chaque démarrage ;
+`APP_SECRET` et `MARKET_SIGNING_KEY` sont générés dans `/data/.env.prod.local` (lu par Symfony via le lien
+`/app/.env.prod.local` ; une variable d'environnement non vide reste prioritaire) ; tant qu'aucun compte n'existe,
+`app:setup:code` affiche un code d'installation que la page `/installation` demande pour créer le premier
+administrateur (`/api/setup`, public, 10 essais / 15 min par IP, fermé dès le premier compte).
 
 ```bash
-cp docker/.env.example docker/.env                                        # mot de passe PostgreSQL, adresse
+cp docker/.env.example docker/.env                                        # adresse publique
 docker compose -f docker/compose.yaml --env-file docker/.env up -d
-docker compose -f docker/compose.yaml exec market cat /data/premier-administrateur.txt
-docker compose -f docker/compose.yaml exec market php bin/console market:public-key   # → ICC_PLUGIN_TRUSTED_KEYS
+docker compose -f docker/compose.yaml logs market   # code d'installation + clé à approuver (ICC_PLUGIN_TRUSTED_KEYS)
 ```
+
+Avec Imperium Clan Central sur le même serveur : `deploy/compose.yaml` du dépôt imperium-clan-central (la clé du
+market y est publiée pour l'instance via `MARKET_PUBLIC_KEY_FILE`).
 
 Le volume `/data` garde les secrets générés et les archives publiées : à sauvegarder. HTTP seulement dans le
 conteneur : placez un reverse proxy TLS devant et renseignez `TRUSTED_PROXIES` (l'API redirige vers HTTPS en production).

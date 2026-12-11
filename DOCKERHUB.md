@@ -26,76 +26,38 @@ Une version déjà publiée (ou retirée par un administrateur) n'est jamais rep
 Code source : https://github.com/imperiumclansoftware/imperium-clan-market
 Client : [`iemperor/imperium-clan-central`](https://hub.docker.com/r/iemperor/imperium-clan-central)
 
-## Démarrage rapide (Docker Compose)
+## Démarrage rapide
 
-Aucun secret à préparer : au **premier lancement**, l'image génère `APP_SECRET` et la **clé de signature**
-Ed25519 (`MARKET_SIGNING_KEY`), puis crée le **premier administrateur**. Seul le mot de passe de la base est à choisir.
+**Avec Imperium Clan Central sur le même serveur** (recommandé) : utilisez le compose complet du client,
+[`deploy/compose.yaml`](https://github.com/imperiumclansoftware/imperium-clan-central/blob/main/deploy/compose.yaml)
+et [son guide](https://github.com/imperiumclansoftware/imperium-clan-central/blob/main/deploy/README.md) : deux adresses
+à renseigner, aucun secret, la clé du market est approuvée automatiquement par l'instance.
 
-### 1. Fichier `.env`
-
-```dotenv
-POSTGRES_PASSWORD=   # openssl rand -hex 16
-MARKET_URL=https://market.exemple.fr
-MARKET_ADMIN_EMAIL=vous@exemple.fr
-```
-
-### 2. `compose.yaml`
-
-```yaml
-services:
-  market:
-    image: iemperor/imperium-clan-market:latest
-    restart: unless-stopped
-    ports: ["8040:80"]
-    environment:
-      DATABASE_URL: postgresql://market:${POSTGRES_PASSWORD}@database:5432/market?serverVersion=16&charset=utf8
-      DEFAULT_URI: ${MARKET_URL}
-      TRUSTED_PROXIES: private_ranges
-      MARKET_ADMIN_EMAIL: ${MARKET_ADMIN_EMAIL:-admin@example.com}
-    volumes:
-      - market_data:/data
-    depends_on:
-      database:
-        condition: service_healthy
-
-  database:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: market
-      POSTGRES_USER: market
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-    healthcheck:
-      test: ["CMD", "pg_isready", "-d", "market", "-U", "market"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    volumes:
-      - database_data:/var/lib/postgresql/data
-
-volumes:
-  market_data:
-  database_data:
-```
+**Market seul** : [`docker/compose.yaml`](https://github.com/imperiumclansoftware/imperium-clan-market/blob/main/docker/compose.yaml).
 
 ```bash
+mkdir market && cd market
+curl -fsSLO https://raw.githubusercontent.com/imperiumclansoftware/imperium-clan-market/main/docker/compose.yaml
+echo 'MARKET_URL=https://market.exemple.fr' > .env
 docker compose up -d
-docker compose logs market     # secrets générés, « Publié : imperium.logs 1.2.0 », clé publique
+docker compose logs market     # secrets générés, « Publié : imperium.logs 1.2.0 », clé publique, code d'installation
 ```
 
-### 3. Premier administrateur
+Aucun secret à préparer : au **premier lancement**, la base PostgreSQL génère son mot de passe (partagé avec le
+market par un volume, réappliqué à chaque démarrage), l'image génère `APP_SECRET` et la **clé de signature** Ed25519
+(`MARKET_SIGNING_KEY`), puis affiche un **code d'installation**. Votre reverse proxy HTTPS relaie `MARKET_URL` vers
+`127.0.0.1:8040`.
 
-Créé au premier lancement avec l'adresse `MARKET_ADMIN_EMAIL` et un mot de passe aléatoire, **jamais affiché dans
-les logs** :
+### Premier administrateur
 
-```bash
-docker compose exec market cat /data/premier-administrateur.txt
-```
+Ouvrez `MARKET_URL` : tant qu'aucun compte n'existe, la page **Installation** demande le code affiché dans les
+journaux (`docker compose logs market | grep INSTALLATION`), l'adresse e-mail, le nom et le mot de passe
+(12 caractères au moins) du premier administrateur. Elle disparaît dès le premier compte créé ; le code change à
+chaque redémarrage tant que l'installation n'est pas terminée.
 
-Connectez-vous, changez le mot de passe (**Espace éditeur**), puis supprimez le fichier :
-`docker compose exec market rm /data/premier-administrateur.txt`. Il n'est créé que si aucun compte n'existe.
+### Approuver le market sur les instances
 
-### 4. Approuver le market sur les instances
+La clé publique est dans les journaux, ou :
 
 ```bash
 docker compose exec market php bin/console market:public-key
@@ -112,7 +74,7 @@ ICC_PLUGIN_TRUSTED_KEYS={"market":"<clé publique base64>"}
 La clé publique est aussi servie par `GET /api/v1/keys` ; vérifiez-la par un autre canal avant de l'approuver.
 
 > **HTTPS obligatoire.** Le conteneur parle HTTP sur le port 80 et l'API redirige vers HTTPS en production : placez
-> un reverse proxy TLS devant (Traefik, Caddy, Nginx…) et gardez `TRUSTED_PROXIES` pour qu'il soit reconnu.
+> un reverse proxy TLS devant (Traefik, Caddy, Nginx…) ; `TRUSTED_PROXIES=private_ranges` par défaut.
 
 ## Secrets générés
 
@@ -127,10 +89,12 @@ est toujours prioritaire. Générer une clé : `docker run --rm iemperor/imperiu
 
 | Variable | Obligatoire | Rôle |
 |---|---|---|
-| `DATABASE_URL` | oui | PostgreSQL 16 |
 | `DEFAULT_URI` | conseillé | Adresse publique du market |
 | `TRUSTED_PROXIES` | derrière un proxy | Ex. `private_ranges` |
-| `MARKET_ADMIN_EMAIL` | non | Adresse du premier administrateur (défaut `admin@example.com`) |
+| `DATABASE_PASSWORD_FILE` | non | Mot de passe généré par le conteneur PostgreSQL (`/run/market-db/password`) |
+| `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` | non | Défauts `database`, `5432`, `market`, `market` |
+| `DATABASE_URL` | non | Connexion complète, prioritaire sur les précédentes (base externe) |
+| `MARKET_PUBLIC_KEY_FILE` | non | Fichier où publier la clé publique (compose complet : lu par l'instance voisine) |
 | `APP_SECRET` | non | Secret Symfony (généré sinon) |
 | `MARKET_SIGNING_KEY` | non | Clé secrète Ed25519 (générée sinon) |
 | `MARKET_SIGNING_KEY_ID` | non | Identifiant de la clé, repris dans `ICC_PLUGIN_TRUSTED_KEYS` (défaut `market`) |
@@ -147,9 +111,17 @@ docker compose exec market php bin/console market:instance:create clan.exemple.f
 docker compose exec market php bin/console market:translations:review                       # traductions en attente
 ```
 
+## Mise à jour depuis 0.1.1
+
+Les comptes existants sont conservés (supprimez `/data/premier-administrateur.txt` s'il existe encore).
+`POSTGRES_PASSWORD` n'est plus demandé : s'il est fourni, il sert une dernière fois à créer le fichier de mot de passe
+partagé. Le compose a un nom de projet (`imperium-clan-market`) : pour garder les volumes d'une installation lancée
+depuis le dossier `docker/`, ajoutez `-p docker` aux commandes.
+
 ## Tags
 
 | Tag | Contenu |
 |---|---|
-| `0.1.1`, `latest` | Secrets et premier administrateur créés au premier lancement |
+| `0.1.2`, `latest` | Installation sans secret : mot de passe PostgreSQL généré, premier administrateur créé depuis l'interface |
+| `0.1.1` | Secrets et premier administrateur créés au premier lancement |
 | `0.1.0` | Première version : Journaux 1.2.0 et Traduction 1.1.1 livrés |

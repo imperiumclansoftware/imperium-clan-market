@@ -1,8 +1,54 @@
-# Imperium Clan Market avec sa base.
-#   cp docker/.env.example docker/.env  (puis remplissez-le)
+# Imperium Clan Market seul, avec sa base. Aucun secret à fournir :
+#   cp docker/.env.example docker/.env   (adresse publique)
 #   docker compose -f docker/compose.yaml --env-file docker/.env up -d
-#   Premier administrateur : docker compose -f docker/compose.yaml exec market cat /data/premier-administrateur.txt
-#   Clé à approuver côté instances : docker compose -f docker/compose.yaml exec market php bin/console market:public-key
+#   docker compose -f docker/compose.yaml logs market   → code d'installation du premier administrateur
+#                                                          et clé à approuver côté instances (ICC_PLUGIN_TRUSTED_KEYS)
+# Avec Imperium Clan Central sur le même serveur : utilisez plutôt deploy/compose.yaml du dépôt imperium-clan-central.
+# Mise à jour depuis 0.1.1 (projet « docker ») : ajoutez « -p docker » aux commandes pour garder vos volumes.
+name: imperium-clan-market
+
+# PostgreSQL sans mot de passe à fournir : au premier lancement, le conteneur génère le mot de passe dans le volume
+# partagé (lu par l'application, en lecture seule) ; à chaque démarrage il le réapplique au compte (socket local),
+# si bien qu'une base déjà initialisée et un mot de passe changé ou perdu ne se contredisent jamais.
+# POSTGRES_PASSWORD, si vous le fournissez, n'est utilisé que pour créer ce fichier (reprise d'une installation).
+x-postgres: &postgres
+  image: postgres:16-alpine
+  restart: unless-stopped
+  entrypoint:
+    - /bin/sh
+    - -c
+    - |
+      set -u
+      f=/run/db-secret/password
+      if [ ! -s "$$f" ]; then
+        if [ -n "$${POSTGRES_PASSWORD:-}" ]; then printf '%s' "$$POSTGRES_PASSWORD" > "$$f.tmp"
+        else head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$$f.tmp"; fi
+        chmod 644 "$$f.tmp" && mv "$$f.tmp" "$$f"
+      fi
+      unset POSTGRES_PASSWORD
+      export POSTGRES_PASSWORD_FILE="$$f"
+      rm -f /tmp/password-applied
+      docker-entrypoint.sh postgres & pid=$$!
+      trap 'kill -INT "$$pid" 2>/dev/null' INT TERM
+      (
+        until pg_isready -q -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"; do sleep 1; done
+        if printf 'ALTER ROLE :"u" PASSWORD :'"'"'p'"'"';\n' \
+          | psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v u="$$POSTGRES_USER" -v p="$$(cat "$$f")"; then
+          touch /tmp/password-applied
+        else
+          echo 'PostgreSQL : impossible de réappliquer le mot de passe partagé.' >&2
+        fi
+      ) &
+      wait "$$pid"; status=$$?
+      if kill -0 "$$pid" 2>/dev/null; then wait "$$pid"; status=$$?; fi
+      exit "$$status"
+  healthcheck:
+    # Prêt = serveur définitif en TCP (pas le serveur temporaire de l'initialisation) et mot de passe appliqué.
+    test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" && test -f /tmp/password-applied"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 60s
 
 services:
   market:
@@ -12,36 +58,33 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "${MARKET_PORT:-8040}:80"
+      - "${MARKET_BIND:-127.0.0.1}:${MARKET_PORT:-8040}:80"
     environment:
-      # APP_SECRET et MARKET_SIGNING_KEY sont générés au premier lancement dans le volume (/data/.env.prod.local).
-      # Pour fournir les vôtres, ajoutez-les ici (une valeur fournie est prioritaire).
-      # Premier administrateur, créé si aucun compte n'existe (mot de passe dans /data/premier-administrateur.txt)
-      MARKET_ADMIN_EMAIL: ${MARKET_ADMIN_EMAIL:-admin@example.com}
-      DATABASE_URL: postgresql://market:${POSTGRES_PASSWORD}@database:5432/market?serverVersion=16&charset=utf8
+      # APP_SECRET et MARKET_SIGNING_KEY sont générés au premier lancement dans le volume (/data/.env.prod.local),
+      # la connexion à la base est déduite du mot de passe généré par le conteneur « database ».
+      # Pour fournir vos propres valeurs, ajoutez-les ici (une valeur fournie est prioritaire).
+      DATABASE_HOST: database
+      DATABASE_PASSWORD_FILE: /run/market-db/password
       DEFAULT_URI: ${MARKET_URL:-http://localhost:8040}
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
     volumes:
       - market_data:/data
+      - database_secret:/run/market-db:ro
     depends_on:
       database:
         condition: service_healthy
 
   database:
-    image: postgres:16-alpine
-    restart: unless-stopped
+    <<: *postgres
     environment:
       POSTGRES_DB: market
       POSTGRES_USER: market
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD à renseigner}
-    healthcheck:
-      test: ["CMD", "pg_isready", "-d", "market", "-U", "market"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - database_data:/var/lib/postgresql/data
+      - database_secret:/run/db-secret
 
 volumes:
   market_data:
   database_data:
+  database_secret:

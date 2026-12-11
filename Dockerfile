@@ -26,6 +26,8 @@ ENV APP_VERSION=${APP_VERSION} \
     # Volume persistant : archives publiées (hors de public/) et état de Caddy.
     MARKET_STORAGE_DIR=/data/packages \
     MARKET_SIGNING_KEY_ID=market \
+    # Code d'installation (empreinte) tant que le premier administrateur n'est pas créé.
+    MARKET_SETUP_CODE_FILE=/data/setup-code \
     XDG_DATA_HOME=/data/caddy \
     XDG_CONFIG_HOME=/data/caddy-config
 
@@ -49,9 +51,9 @@ COPY backend/ ./
 COPY seed/ ./seed/
 COPY --from=frontend /build/dist/frontend/browser/ ./public/
 RUN composer dump-autoload --no-dev --classmap-authoritative \
-    && mkdir -p /data var \
+    && mkdir -p /data var /srv/market-public \
     && ln -s /data/.env.prod.local .env.prod.local \
-    && chown -R www-data:www-data /data var \
+    && chown -R www-data:www-data /data var /srv/market-public \
     && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp
 
 COPY docker/Caddyfile /etc/frankenphp/Caddyfile
