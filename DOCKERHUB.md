@@ -57,21 +57,17 @@ chaque redémarrage tant que l'installation n'est pas terminée.
 
 ### Approuver le market sur les instances
 
-La clé publique est dans les journaux, ou :
+Sur une instance Imperium Clan Central (0.1.7 et plus), le formulaire d'installation (ou **Administration → Plugins →
+Configurer le market**) demande l'adresse du market, la teste et affiche sa clé de signature : comparez-la à celle
+des journaux du market, puis approuvez-la. La clé est aussi donnée par :
 
 ```bash
 docker compose exec market php bin/console market:public-key
 # {"market":"<clé publique base64>"}
 ```
 
-Sur chaque instance Imperium Clan Central :
-
-```dotenv
-ICC_MARKETPLACE_URL=https://market.exemple.fr
-ICC_PLUGIN_TRUSTED_KEYS={"market":"<clé publique base64>"}
-```
-
-La clé publique est aussi servie par `GET /api/v1/keys` ; vérifiez-la par un autre canal avant de l'approuver.
+Pour l'imposer par la configuration de l'instance : `ICC_MARKETPLACE_URL=https://market.exemple.fr` et
+`ICC_PLUGIN_TRUSTED_KEYS={"market":"<clé publique base64>"}`. La clé est aussi servie par `GET /api/v1/keys`.
 
 > **HTTPS obligatoire.** Le conteneur parle HTTP sur le port 80 et l'API redirige vers HTTPS en production : placez
 > un reverse proxy TLS devant (Traefik, Caddy, Nginx…) ; `TRUSTED_PROXIES=private_ranges` par défaut.
@@ -122,6 +118,7 @@ depuis le dossier `docker/`, ajoutez `-p docker` aux commandes.
 
 | Tag | Contenu |
 |---|---|
-| `0.1.2`, `latest` | Installation sans secret : mot de passe PostgreSQL généré, premier administrateur créé depuis l'interface |
+| `0.1.3`, `latest` | Toutes les pages mènent à l'installation tant qu'aucun compte n'existe |
+| `0.1.2` | Installation sans secret : mot de passe PostgreSQL généré, premier administrateur créé depuis l'interface |
 | `0.1.1` | Secrets et premier administrateur créés au premier lancement |
 | `0.1.0` | Première version : Journaux 1.2.0 et Traduction 1.1.1 livrés |

@@ -69,7 +69,8 @@ php bin/console market:translations:review <id> --reject="motif"
 ## Approuver ce market sur une instance
 
 `GET /api/v1/keys` (et la page Documentation) donne la clé publique. Sur l'instance :
-`ICC_MARKETPLACE_URL=<adresse du market>` et `ICC_PLUGIN_TRUSTED_KEYS='{"<keyId>":"<clé>"}'`.
+l'installation ou Administration → Plugins → Configurer le market (test de connexion, clé affichée puis approuvée),
+ou bien `ICC_MARKETPLACE_URL=<adresse du market>` et `ICC_PLUGIN_TRUSTED_KEYS='{"<keyId>":"<clé>"}'`.
 Vérifiez la clé par un autre canal avant de l'approuver.
 
 ## Production (Docker)

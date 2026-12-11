@@ -15,6 +15,7 @@ export interface Me {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly state = signal<Me | null | undefined>(undefined);
+  private installed = false;
 
   readonly me = computed(() => this.state() ?? null);
   readonly loaded = computed(() => this.state() !== undefined);
@@ -35,10 +36,15 @@ export class AuthService {
 
   /** Installation : vrai tant qu'aucun compte n'existe (formulaire du premier administrateur). */
   setupPending(): Promise<boolean> {
+    // Une installation terminée ne redevient jamais en attente : inutile de redemander à chaque navigation.
+    if (this.installed) {
+      return Promise.resolve(false);
+    }
     return firstValueFrom(
       this.http.get<{ pending: boolean }>('/api/setup').pipe(
         map((state) => state.pending),
         catchError(() => of(false)),
+        tap((pending) => (this.installed = !pending)),
       ),
     );
   }
@@ -88,6 +94,12 @@ export const adminGuard: CanActivateFn = async () => {
     return true;
   }
   return router.createUrlTree(me ? ['/espace'] : (await auth.setupPending()) ? ['/installation'] : ['/connexion']);
+};
+
+/** Pages publiques (catalogue, documentation…) : tant qu'aucun compte n'existe, l'installation passe d'abord. */
+export const installedGuard: CanActivateFn = async () => {
+  const router = inject(Router);
+  return (await inject(AuthService).setupPending()) ? router.createUrlTree(['/installation']) : true;
 };
 
 /** /connexion ↔ /installation : tant qu'aucun compte n'existe, seule l'installation a un sens (et inversement). */
