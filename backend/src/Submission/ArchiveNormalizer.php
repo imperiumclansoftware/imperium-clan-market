@@ -118,7 +118,10 @@ final class ArchiveNormalizer
                 }
                 $total += $stat['size'];
                 self::checkSize($stat['size'], $total, $path);
-                $content = $zip->getFromIndex($i, self::MAX_FILE_BYTES + 1);
+                // Longueur = taille déclarée + 1 (≥ 1, 0 voudrait dire « tout ») : ZipArchive réserve d'emblée un tampon de
+                // cette longueur et le garde, un plafond fixe (10 Mo) par fichier épuisait la mémoire dès ~25 fichiers.
+                // Une taille réelle différente de la taille déclarée est refusée juste après.
+                $content = $zip->getFromIndex($i, $stat['size'] + 1);
                 if (false === $content || \strlen($content) !== $stat['size']) {
                     throw new InvalidPluginException(\sprintf('Taille réelle de %s différente de celle déclarée.', $path));
                 }

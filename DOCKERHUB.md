@@ -118,7 +118,8 @@ depuis le dossier `docker/`, ajoutez `-p docker` aux commandes.
 
 | Tag | Contenu |
 |---|---|
-| `0.1.3`, `latest` | Toutes les pages mènent à l'installation tant qu'aucun compte n'existe |
+| `0.1.4`, `latest` | Correctif : envoi d’un paquet de nombreux fichiers (erreur 500, mémoire épuisée) |
+| `0.1.3` | Toutes les pages mènent à l'installation tant qu'aucun compte n'existe |
 | `0.1.2` | Installation sans secret : mot de passe PostgreSQL généré, premier administrateur créé depuis l'interface |
 | `0.1.1` | Secrets et premier administrateur créés au premier lancement |
 | `0.1.0` | Première version : Journaux 1.2.0 et Traduction 1.1.1 livrés |

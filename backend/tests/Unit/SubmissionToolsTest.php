@@ -71,6 +71,38 @@ final class SubmissionToolsTest extends TestCase
         yield 'chemin absolu' => [Support::pluginFiles('1.0.0') + ['/tmp/evil.php' => '<?php'], []];
     }
 
+    /** Régression : 75 petits fichiers (plugin de téléchargement) épuisaient 256 Mo (tampon de 10 Mo par fichier). */
+    public function testAZipWithManySmallFilesIsReadWithinMemory(): void
+    {
+        $files = Support::pluginFiles('1.0.0');
+        for ($i = 0; $i < 80; ++$i) {
+            $files[\sprintf('frontend/chunk-%02d.js', $i)] = str_repeat('x', 2000);
+        }
+        Support::zip($files, $this->file);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $result = (new ArchiveNormalizer())->normalizePlugin($this->file);
+        $peak = memory_get_peak_usage() - $before;
+        ArchiveNormalizer::discard($result['zip']);
+
+        self::assertLessThan(16 * 1024 * 1024, $peak, 'mémoire consommée pour lire l’archive');
+    }
+
+    public function testAnEntryLargerThanDeclaredIsRefused(): void
+    {
+        // Entrée stockée sans compression dont la taille déclarée (en-tête central) est réduite après coup.
+        Support::zip(Support::pluginFiles('1.0.0') + ['frontend/a.js' => str_repeat('y', 100)], $this->file);
+        $zip = (string) file_get_contents($this->file);
+        $central = strrpos($zip, "PK\x01\x02");
+        self::assertNotFalse($central);
+        $this->expectException(InvalidPluginException::class);
+        // Taille non compressée du dernier en-tête central (frontend/a.js) ramenée à 10 octets.
+        $pos = (int) strrpos($zip, 'frontend/a.js') - 46 + 24;
+        file_put_contents($this->file, substr_replace($zip, pack('V', 10), $pos, 4));
+        (new ArchiveNormalizer())->normalizePlugin($this->file);
+    }
+
     public function testUnknownFormatIsRefused(): void
     {
         file_put_contents($this->file, 'Rar!'.str_repeat('x', 600));
